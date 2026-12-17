@@ -1,0 +1,39 @@
+services:
+  api:
+    build: .
+    container_name: opsrelay-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - AZURE_OPENAI_ENDPOINT=${AZURE_OPENAI_ENDPOINT:-}
+      - AZURE_OPENAI_API_KEY=${AZURE_OPENAI_API_KEY:-}
+      - AZURE_OPENAI_DEPLOYMENT=${AZURE_OPENAI_DEPLOYMENT:-}
+      - OPSRELAY_DB_PATH=/app/data/opsrelay.db
+      - OPSRELAY_CHECKPOINT_DB_PATH=/app/data/checkpoints.db
+      - OPSRELAY_CHROMA_DIR=/app/data/chroma_db
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health', timeout=3.0).raise_for_status()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  ui:
+    build: .
+    container_name: opsrelay-ui
+    ports:
+      - "8501:8501"
+    environment:
+      - OPSRELAY_API_URL=http://api:8000
+      - OPSRELAY_DB_PATH=/app/data/opsrelay.db
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["streamlit", "run", "src/opsrelay/ui/app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
