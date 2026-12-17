@@ -53,7 +53,11 @@ def test_api_end_to_end_lifecycle(tmp_path: Path) -> None:
         # 4. Approve
         decide = client.post(
             f"/api/approvals/{thread_id}/decide",
-            json={"decision": "approve", "operator": "victor.chen@northbridge.example", "note": "OK"},
+            json={
+                "decision": "approve",
+                "operator": "victor.chen@northbridge.example",
+                "note": "OK",
+            },
         )
         assert decide.status_code == 200
         decided = decide.json()

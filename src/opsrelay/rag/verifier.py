@@ -62,7 +62,7 @@ def _content_tokens(text: str) -> set[str]:
     return {
         t
         for t in re.findall(r"[a-z0-9_]{3,}", text.lower())
-        if t not in _STOPWORDS
+        if t not in _STOPWORDS and not t.startswith("redacted_")
     }
 
 
@@ -103,7 +103,11 @@ def verify_response(
 
     overlap_ratio = len(q_tokens & ctx_tokens) / max(1, len(q_tokens)) if q_tokens else 1.0
     max_bm25 = max((c.bm25_score for c in retrieved_chunks), default=0.0)
-    out_of_scope = (not retrieved_chunks) or (max_bm25 < 1.2 and overlap_ratio < 0.25)
+    out_of_scope = (
+        (not retrieved_chunks)
+        or (overlap_ratio < 0.15)
+        or (max_bm25 < 1.2 and overlap_ratio < 0.25)
+    )
 
     issues: list[str] = []
     if invalid:

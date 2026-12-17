@@ -9,14 +9,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.mcpserver import MCPServer
+except ImportError:  # pragma: no cover - fallback for mcp<2
+    from mcp.server.fastmcp import FastMCP as MCPServer
 
 from opsrelay.config import get_settings
 from opsrelay.db.database import OpsRelayRepository, get_connection
 from opsrelay.guardrails.rbac import FORBIDDEN_VENDORS, is_tool_allowed
 from opsrelay.schemas import Domain
 
-mcp = FastMCP("OpsRelay Enterprise Tools")
+mcp = MCPServer("OpsRelay Enterprise Tools")
 
 
 def _repo(db_path: Path | str | None = None) -> OpsRelayRepository:
@@ -258,7 +261,13 @@ def _create_onboarding_checklist(
     path = db_path or get_settings().db_path
     now = datetime.now(UTC).date().isoformat()
     items = [
-        (f"ONB-{uuid.uuid4().hex[:6].upper()}", employee_id, "Create HRIS profile & cost center", "HR", -5),
+        (
+            f"ONB-{uuid.uuid4().hex[:6].upper()}",
+            employee_id,
+            "Create HRIS profile & cost center",
+            "HR",
+            -5,
+        ),
         (f"ONB-{uuid.uuid4().hex[:6].upper()}", employee_id, "Enroll FIDO2 MFA & SSO", "IT", 1),
         (
             f"ONB-{uuid.uuid4().hex[:6].upper()}",
@@ -542,7 +551,9 @@ def lookup_employee(identifier: str) -> dict[str, Any]:
 
 
 @mcp.tool()
-def find_stale_licenses(days_threshold: int = 30, license_code: str | None = None) -> dict[str, Any]:
+def find_stale_licenses(
+    days_threshold: int = 30, license_code: str | None = None
+) -> dict[str, Any]:
     """Find SaaS licenses inactive for more than days_threshold days."""
     return _find_stale_licenses(days_threshold=days_threshold, license_code=license_code)
 

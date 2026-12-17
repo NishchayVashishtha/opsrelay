@@ -9,7 +9,13 @@ from opsrelay.db.seed import seed_database
 from opsrelay.graph.workflow import OpsRelayEngine
 from opsrelay.llm import DeterministicMockEmbedder
 from opsrelay.rag.retriever import HybridRetriever
-from opsrelay.schemas import ApprovalDecisionBody, HITLDecision, RequestStatus, SubmitRequestBody, UserRole
+from opsrelay.schemas import (
+    ApprovalDecisionBody,
+    HITLDecision,
+    RequestStatus,
+    SubmitRequestBody,
+    UserRole,
+)
 from opsrelay.services.rollback import rollback_action
 
 

@@ -139,7 +139,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @application.get("/api/licenses/utilization", response_model=LicenseUtilizationResponse)
-    def license_utilization(days_threshold: int = Query(default=30, ge=1)) -> LicenseUtilizationResponse:
+    def license_utilization(
+        days_threshold: int = Query(default=30, ge=1),
+    ) -> LicenseUtilizationResponse:
         repo: OpsRelayRepository = application.state.repo
         return repo.get_license_utilization(days_threshold=days_threshold)
 

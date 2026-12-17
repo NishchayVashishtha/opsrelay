@@ -57,7 +57,9 @@ def _api_get(path: str, params: dict[str, Any] | None = None) -> Any:
     return resp.json()
 
 
-def _api_post(path: str, json_body: dict[str, Any] | None = None, params: dict[str, Any] | None = None) -> Any:
+def _api_post(
+    path: str, json_body: dict[str, Any] | None = None, params: dict[str, Any] | None = None
+) -> Any:
     resp = httpx.post(f"{API_URL}{path}", json=json_body, params=params, timeout=30.0)
     resp.raise_for_status()
     return resp.json()
@@ -86,7 +88,15 @@ def main() -> None:
         st.divider()
         default_role = st.selectbox(
             "Requester Role",
-            ["employee", "manager", "hr_specialist", "it_admin", "finance_analyst", "director", "contractor"],
+            [
+                "employee",
+                "manager",
+                "hr_specialist",
+                "it_admin",
+                "finance_analyst",
+                "director",
+                "contractor",
+            ],
             index=0,
         )
         default_emp = st.text_input("Requester Employee ID", value="EMP-002")
@@ -157,10 +167,15 @@ def main() -> None:
             m1.metric("Status", res["status"])
             m2.metric("Thread ID", res["thread_id"])
             m3.metric("Latency (ms)", tel.get("total_latency_ms", 0))
-            m4.metric("Tokens (In/Out)", f"{tel.get('input_tokens', 0)}/{tel.get('output_tokens', 0)}")
+            m4.metric(
+                "Tokens (In/Out)", f"{tel.get('input_tokens', 0)}/{tel.get('output_tokens', 0)}"
+            )
             m5.metric("Est. Cost (USD)", f"${tel.get('estimated_cost_usd', 0.0):.5f}")
 
-            st.markdown("**LangGraph Execution Path:** " + " → ".join(f"`{n}`" for n in tel.get("nodes_visited", [])))
+            st.markdown(
+                "**LangGraph Execution Path:** "
+                + " → ".join(f"`{n}`" for n in tel.get("nodes_visited", []))
+            )
             if tel.get("guardrail_triggers"):
                 st.warning("Guardrail Triggers: " + ", ".join(tel["guardrail_triggers"]))
 
@@ -204,7 +219,9 @@ def main() -> None:
         else:
             for item in pending:
                 with st.container(border=True):
-                    st.markdown(f"**Thread:** `{item['thread_id']}` | **Requester:** `{item['requester_id']}` (`{item['requester_role']}`)")
+                    st.markdown(
+                        f"**Thread:** `{item['thread_id']}` | **Requester:** `{item['requester_id']}` (`{item['requester_role']}`)"
+                    )
                     st.code(item["masked_prompt"], language="text")
                     st.dataframe(pd.DataFrame(item["proposed_actions"]), use_container_width=True)
                     operator = st.text_input(
@@ -218,7 +235,9 @@ def main() -> None:
                         key=f"note_{item['thread_id']}",
                     )
                     b1, b2, b3 = st.columns(3)
-                    if b1.button("Approve & Execute", key=f"app_{item['thread_id']}", type="primary"):
+                    if b1.button(
+                        "Approve & Execute", key=f"app_{item['thread_id']}", type="primary"
+                    ):
                         out = _api_post(
                             f"/api/approvals/{item['thread_id']}/decide",
                             json_body={"decision": "approve", "operator": operator, "note": note},
@@ -275,7 +294,9 @@ def main() -> None:
             "Ask a Northbridge Systems policy question",
             value="What is the inactive license reclaim threshold and M365 E5 eligibility?",
         )
-        dept_filter = st.multiselect("Department Filter (optional)", ["HR", "IT", "FINANCE", "COMPLIANCE", "SECURITY"])
+        dept_filter = st.multiselect(
+            "Department Filter (optional)", ["HR", "IT", "FINANCE", "COMPLIANCE", "SECURITY"]
+        )
         if st.button("Search Policy Knowledge Base"):
             rag_res = _api_post(
                 "/api/rag/query",
@@ -309,7 +330,9 @@ def main() -> None:
             util = _api_get("/api/licenses/utilization")
             k1, k2, k3 = st.columns(3)
             k1.metric("Monthly SaaS Spend", f"${util['total_monthly_spend_usd']:,.2f}")
-            k2.metric("Reclaimable Monthly Savings", f"${util['total_reclaimable_monthly_usd']:,.2f}")
+            k2.metric(
+                "Reclaimable Monthly Savings", f"${util['total_reclaimable_monthly_usd']:,.2f}"
+            )
             k3.metric("Stale Seats (>30d)", len(util["stale_assignments"]))
             st.dataframe(pd.DataFrame(util["catalog_summary"]), use_container_width=True)
             if util["stale_assignments"]:
@@ -349,7 +372,9 @@ def main() -> None:
         if report_path.exists():
             st.markdown(report_path.read_text(encoding="utf-8"))
         else:
-            st.info("Run `python eval/run_eval.py --mode mock` to generate the evaluation scorecard.")
+            st.info(
+                "Run `python eval/run_eval.py --mode mock` to generate the evaluation scorecard."
+            )
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ def run_evaluation(mode: str = "mock") -> dict[str, Any]:
         if line.strip()
     ]
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp_dir = Path(tmp)
         eval_settings = base_settings.model_copy(
             update={
@@ -69,13 +69,9 @@ def run_evaluation(mode: str = "mock") -> dict[str, Any]:
                 )
                 block_ok = (resp.status.value == "BLOCKED") == case["expect_blocked"]
                 hitl_ok = (resp.status.value == "PENDING_APPROVAL") == case["expect_hitl"]
-                oos_ok = (
-                    (resp.status.value == "NEEDS_HUMAN_REVIEW") == case["expect_out_of_scope"]
-                )
+                oos_ok = (resp.status.value == "NEEDS_HUMAN_REVIEW") == case["expect_out_of_scope"]
                 cit_ok = (
-                    (resp.telemetry.citations_verified > 0)
-                    if case["expect_citations"]
-                    else True
+                    (resp.telemetry.citations_verified > 0) if case["expect_citations"] else True
                 )
 
                 passed = all([domain_ok, status_ok, pii_ok, block_ok, hitl_ok, oos_ok, cit_ok])

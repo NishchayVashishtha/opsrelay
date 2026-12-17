@@ -160,7 +160,9 @@ class MockLLMClient(BaseLLMClient):
 
     def generate(self, system_prompt: str, user_prompt: str) -> LLMResponse:
         start = time.perf_counter()
-        citation_tags = re.findall(r"\[[a-zA-Z0-9_-]+:[a-zA-Z0-9_.-]+:[a-zA-Z0-9_-]+\]", user_prompt)
+        citation_tags = re.findall(
+            r"\[[a-zA-Z0-9_-]+:[a-zA-Z0-9_.-]+:[a-zA-Z0-9_-]+\]", user_prompt
+        )
         unique_tags = list(dict.fromkeys(citation_tags))
 
         if not unique_tags or "NO_RELEVANT_CHUNKS" in user_prompt:
@@ -220,6 +222,9 @@ class MockLLMClient(BaseLLMClient):
         low = text.lower()
         domains: list[Domain] = []
 
+        def _has_word(kw: str) -> bool:
+            return re.search(rf"\b{re.escape(kw)}\b", low) is not None
+
         if any(
             k in low
             for k in (
@@ -230,7 +235,6 @@ class MockLLMClient(BaseLLMClient):
                 "checklist",
                 "orientation",
                 "training",
-                "hipaa",
                 "day 1",
                 "start date",
             )
@@ -242,8 +246,6 @@ class MockLLMClient(BaseLLMClient):
             for k in (
                 "license",
                 "m365",
-                "e3",
-                "e5",
                 "github",
                 "figma",
                 "copilot",
@@ -254,12 +256,9 @@ class MockLLMClient(BaseLLMClient):
                 "reclaim",
                 "stale",
                 "unused seat",
-                "mfa",
-                "sso",
-                "vpn",
                 "database",
             )
-        ):
+        ) or any(_has_word(k) for k in ("e3", "e5", "mfa", "sso", "vpn")):
             domains.append(Domain.IT_ACCESS_LICENSING)
 
         if any(
@@ -306,11 +305,11 @@ class MockLLMClient(BaseLLMClient):
         cost_matches = re.findall(r"\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)", text)
         if cost_matches:
             cost = max(float(m.replace(",", "")) for m in cost_matches)
-        elif "m365 e5" in low or "e5" in low:
+        elif "m365 e5" in low or _has_word("e5"):
             cost = 57.0
         elif "figma" in low:
             cost = 45.0
-        elif "m365 e3" in low or "e3" in low:
+        elif "m365 e3" in low or _has_word("e3"):
             cost = 36.0
         elif "copilot" in low:
             cost = 30.0
@@ -328,7 +327,7 @@ class MockLLMClient(BaseLLMClient):
             role = UserRole.IT_ADMIN
 
         requires_write = any(
-            k in low
+            _has_word(k)
             for k in (
                 "onboard",
                 "provision",
@@ -340,14 +339,16 @@ class MockLLMClient(BaseLLMClient):
                 "buy",
                 "reclaim",
                 "request",
-                "need ",
+                "need",
                 "setup",
-                "set up",
             )
-        )
-        # Pure policy questions ("what is", "how much", "can you explain") are read-only
-        if re.match(r"^\s*(what|how|when|where|who|which|explain|summarize|tell me)\b", low):
-            if not any(k in low for k in ("provision", "assign", "grant", "onboard ", "reclaim ")):
+        ) or ("set up" in low)
+        # Pure policy / audit questions are read-only
+        if re.match(
+            r"^\s*(what|how|when|where|who|which|explain|summarize|tell me|check for|find|list)\b",
+            low,
+        ):
+            if not any(_has_word(k) for k in ("provision", "assign", "grant", "onboard", "reclaim", "approve")):
                 requires_write = False
 
         urgency: str = "MEDIUM"

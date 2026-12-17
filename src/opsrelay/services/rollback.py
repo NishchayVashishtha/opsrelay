@@ -42,7 +42,9 @@ def rollback_action(
         thread_id=action.thread_id,
         masked_prompt=f"ROLLBACK {action_id} ({action.tool_name} -> {action.rollback_tool})",
         nodes_visited=["rollback_service"],
-        tool_calls=[{"tool_name": action.rollback_tool, "arguments": action.rollback_args, "success": True}],
+        tool_calls=[
+            {"tool_name": action.rollback_tool, "arguments": action.rollback_args, "success": True}
+        ],
         total_latency_ms=1.0,
         input_tokens=0,
         output_tokens=0,

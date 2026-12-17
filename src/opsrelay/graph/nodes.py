@@ -269,7 +269,9 @@ class OpsRelayNodes:
                     f"has {len(tasks)} existing onboarding task(s)."
                 )
                 if triage.requires_write_action and ("onboard" in low or "checklist" in low):
-                    track = "Engineering" if "engineer" in low or "data" in low else emp["department"]
+                    track = (
+                        "Engineering" if "engineer" in low or "data" in low else emp["department"]
+                    )
                     proposed.append(
                         ProposedAction(
                             action_id=f"ACT-{uuid.uuid4().hex[:8].upper()}",
@@ -300,7 +302,9 @@ class OpsRelayNodes:
                         f"e.g. {first_stale['employee_name']} ({first_stale['days_inactive']}d). "
                         f"Reclaiming saves ${monthly_cost:.0f}/mo."
                     )
-                    if triage.requires_write_action and ("reclaim" in low or "unused" in low or "idle" in low):
+                    if triage.requires_write_action and (
+                        "reclaim" in low or "unused" in low or "idle" in low
+                    ):
                         proposed.append(
                             ProposedAction(
                                 action_id=f"ACT-{uuid.uuid4().hex[:8].upper()}",
@@ -387,8 +391,10 @@ class OpsRelayNodes:
                         tool_calls,
                     )
                     findings.append(v_res["reason"])
-            if triage.requires_write_action and triage.estimated_cost_usd > 0 and (
-                "purchase" in low or "procure" in low or "buy" in low or "approve" in low
+            if (
+                triage.requires_write_action
+                and triage.estimated_cost_usd > 0
+                and ("purchase" in low or "procure" in low or "buy" in low or "approve" in low)
             ):
                 vendor = next((fv for fv in FORBIDDEN_VENDORS if fv in low), "Approved SaaS Vendor")
                 proposed.append(
@@ -461,7 +467,13 @@ class OpsRelayNodes:
             proposed_actions=proposed,
             tool_calls=tool_calls,
         )
-        return out, chunks, llm_resp.input_tokens, llm_resp.output_tokens, llm_resp.estimated_cost_usd
+        return (
+            out,
+            chunks,
+            llm_resp.input_tokens,
+            llm_resp.output_tokens,
+            llm_resp.estimated_cost_usd,
+        )
 
     @staticmethod
     def _detect_requested_licenses(low: str) -> list[tuple[str, float]]:
@@ -653,7 +665,9 @@ class OpsRelayNodes:
                 f"- `{e['tool_name']}` (action_id: `{e['action_id']}`, status: {e['status']})"
                 for e in executed
             ]
-            final_response = f"{final_response}\n\n**Executed Actions:**\n" + "\n".join(summary_lines)
+            final_response = f"{final_response}\n\n**Executed Actions:**\n" + "\n".join(
+                summary_lines
+            )
 
         ver = state.get("verification", {})
         verified_cits = ver.get("verified_citations", [])

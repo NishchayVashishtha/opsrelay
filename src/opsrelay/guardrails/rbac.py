@@ -120,9 +120,8 @@ def evaluate_action_risk(
         lic_code = str(args.get("license_code", "")).upper()
         monthly = action.estimated_monthly_cost_usd
         is_contractor_target = (
-            (target_employment_type or "").upper() == "CONTRACTOR"
-            or requester_role.lower() == "contractor"
-        )
+            target_employment_type or ""
+        ).upper() == "CONTRACTOR" or requester_role.lower() == "contractor"
         if lic_code in FTE_ONLY_LICENSES or monthly > 50.0:
             risk = RiskLevel.HIGH
             requires_approval = True
@@ -165,7 +164,9 @@ def evaluate_action_risk(
         elif spend >= 200.0:
             risk = RiskLevel.MEDIUM
             requires_approval = True
-            reasons.append(f"Procurement spend (${spend:.2f}) falls in Tier 2 ($200-$500) approval.")
+            reasons.append(
+                f"Procurement spend (${spend:.2f}) falls in Tier 2 ($200-$500) approval."
+            )
         else:
             risk = RiskLevel.LOW
             requires_approval = False

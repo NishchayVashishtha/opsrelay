@@ -15,9 +15,9 @@ from langgraph.types import Command
 
 from opsrelay.config import Settings, get_settings
 from opsrelay.db.database import OpsRelayRepository
-from opsrelay.guardrails.rbac import evaluate_action_risk
 from opsrelay.graph.nodes import OpsRelayNodes
 from opsrelay.graph.state import OpsRelayState
+from opsrelay.guardrails.rbac import evaluate_action_risk
 from opsrelay.llm import BaseLLMClient, get_embedder, get_llm_client
 from opsrelay.rag.retriever import HybridRetriever
 from opsrelay.schemas import (
@@ -148,7 +148,9 @@ class OpsRelayEngine:
             "nodes_visited": [],
         }
         result_state = self.graph.invoke(initial_state, config=config)
-        return self._finalize_turn(thread_id, config, result_state, body.requester_id, body.requester_role.value)
+        return self._finalize_turn(
+            thread_id, config, result_state, body.requester_id, body.requester_role.value
+        )
 
     def decide_approval(self, thread_id: str, body: ApprovalDecisionBody) -> RequestResponse:
         req_row = self.repo.get_request(thread_id)
@@ -291,7 +293,9 @@ class OpsRelayEngine:
             response=row["final_response"],
             redacted_preview=row["masked_prompt"],
             triage=triage,
-            verified_citations=[Citation.model_validate(c) for c in json.loads(row["citations_json"])],
+            verified_citations=[
+                Citation.model_validate(c) for c in json.loads(row["citations_json"])
+            ],
             proposed_actions=[
                 ProposedAction.model_validate(a) for a in json.loads(row["proposed_actions_json"])
             ],
@@ -301,7 +305,9 @@ class OpsRelayEngine:
                 for s in json.loads(row["specialist_outputs_json"])
             ],
             telemetry=TelemetrySummary.model_validate(json.loads(row["telemetry_json"])),
-            tool_calls=[ToolCallRecord.model_validate(t) for t in json.loads(row["tool_calls_json"])],
+            tool_calls=[
+                ToolCallRecord.model_validate(t) for t in json.loads(row["tool_calls_json"])
+            ],
             hitl_decision=row["hitl_decision"],
             hitl_operator=row["hitl_operator"],
             hitl_note=row["hitl_note"],

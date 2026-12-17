@@ -122,7 +122,9 @@ class HybridRetriever:
 
     def _build_bm25(self, chunks: list[PolicyChunk]) -> None:
         self._chunks = chunks
-        tokenized = [_tokenize(f"{c.doc_id} {c.department} {c.section} {c.content}") for c in chunks]
+        tokenized = [
+            _tokenize(f"{c.doc_id} {c.department} {c.section} {c.content}") for c in chunks
+        ]
         self._bm25 = BM25Okapi(tokenized)
 
     def search(
@@ -165,9 +167,7 @@ class HybridRetriever:
 
         vec_ranks: dict[str, int] = {}
         vec_scores: dict[str, float] = {}
-        chunk_by_key: dict[str, PolicyChunk] = {
-            f"{c.doc_id}:{c.chunk_id}": c for c in self._chunks
-        }
+        chunk_by_key: dict[str, PolicyChunk] = {f"{c.doc_id}:{c.chunk_id}": c for c in self._chunks}
 
         res_ids = (vec_res.get("ids") or [[]])[0]
         res_dists = (vec_res.get("distances") or [[]])[0]

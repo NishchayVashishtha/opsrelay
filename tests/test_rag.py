@@ -55,10 +55,12 @@ def test_hybrid_retriever_and_verifier(tmp_path: Path) -> None:
     assert bad_ver.passed is False
     assert "[fake_doc:fake_sec:c99]" in bad_ver.invalid_citations
 
+    oos_query = "What is the 2026 IRS federal tax deduction limit for residential solar panels?"
+    oos_chunks = retriever.search(oos_query, top_k=5)
     oos_ver = verify_response(
-        "What is the 2026 IRS federal tax deduction limit for residential solar panels?",
+        oos_query,
         "No policy evidence.",
-        chunks,
+        oos_chunks,
     )
     assert oos_ver.out_of_scope is True
     assert oos_ver.passed is False
