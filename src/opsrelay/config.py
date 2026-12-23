@@ -25,7 +25,7 @@ class Settings(BaseSettings):
         validation_alias="LLM_PROVIDER",
     )
     llm_model: str = Field(
-        default="gemini-2.5-flash",
+        default="gemini-3.5-flash-lite",
         validation_alias="LLM_MODEL",
     )
     embedding_model: str = Field(

@@ -21,6 +21,8 @@ T = TypeVar("T", bound=BaseModel)
 
 # Approximate USD per 1M tokens (input, output) for cost telemetry
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "gemini-3.5-flash-lite": (0.10, 0.40),
+    "gemini-3.5-flash": (0.15, 0.60),
     "gemini-2.5-flash": (0.15, 0.60),
     "gemini-2.0-flash": (0.10, 0.40),
     "gemini-1.5-flash": (0.075, 0.30),
@@ -113,22 +115,44 @@ class LangChainEmbedderWrapper(BaseEmbedder):
     def __init__(self, lc_embedder: Any) -> None:
         self._embedder = lc_embedder
 
+    def _fallback_embed(self, fn_name: str, arg: Any) -> Any:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "Remote embedder failed in %s; falling back to DeterministicMockEmbedder.",
+            fn_name,
+        )
+        fb = DeterministicMockEmbedder()
+        return getattr(fb, fn_name)(arg)
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        try:
+            return self._call_embed_documents(texts)
+        except Exception:
+            return self._fallback_embed("embed_documents", texts)
+
+    def embed_query(self, text: str) -> list[float]:
+        try:
+            return self._call_embed_query(text)
+        except Exception:
+            return self._fallback_embed("embed_query", text)
+
     @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=0.5, min=0.5, max=4),
+        stop=stop_after_attempt(2),
+        wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
         retry=retry_if_exception_type(Exception),
         reraise=True,
     )
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+    def _call_embed_documents(self, texts: list[str]) -> list[list[float]]:
         return self._embedder.embed_documents(texts)
 
     @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=0.5, min=0.5, max=4),
+        stop=stop_after_attempt(2),
+        wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
         retry=retry_if_exception_type(Exception),
         reraise=True,
     )
-    def embed_query(self, text: str) -> list[float]:
+    def _call_embed_query(self, text: str) -> list[float]:
         return self._embedder.embed_query(text)
 
 
@@ -407,7 +431,19 @@ class LangChainLLMClient(BaseLLMClient):
             [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
         )
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
-        content = msg.content if isinstance(msg.content, str) else json.dumps(msg.content)
+        if isinstance(msg.content, str):
+            content = msg.content
+        elif isinstance(msg.content, list):
+            parts: list[str] = []
+            for block in msg.content:
+                if isinstance(block, dict):
+                    if block.get("type") != "thinking" and isinstance(block.get("text"), str):
+                        parts.append(block["text"])
+                elif isinstance(block, str):
+                    parts.append(block)
+            content = "\n".join(parts) if parts else json.dumps(msg.content)
+        else:
+            content = json.dumps(msg.content)
         in_tok, out_tok = self._extract_tokens(msg, system_prompt + user_prompt, content)
         return LLMResponse(
             content=content,
@@ -470,11 +506,13 @@ def get_llm_client(settings: Settings | None = None) -> BaseLLMClient:
     if provider == "gemini" and cfg.gemini_api_key:
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        chat = ChatGoogleGenerativeAI(
-            model=cfg.llm_model,
-            google_api_key=cfg.gemini_api_key,
-            temperature=0.1,
-        )
+        kwargs: dict[str, Any] = {
+            "model": cfg.llm_model,
+            "google_api_key": cfg.gemini_api_key,
+        }
+        if not cfg.llm_model.startswith("gemini-3"):
+            kwargs["temperature"] = 0.1
+        chat = ChatGoogleGenerativeAI(**kwargs)
         return LangChainLLMClient(chat, provider="gemini", model=cfg.llm_model)
 
     if provider == "azure_openai" and cfg.azure_openai_api_key and cfg.azure_openai_endpoint:
@@ -509,6 +547,8 @@ def get_llm_client(settings: Settings | None = None) -> BaseLLMClient:
 def get_embedder(settings: Settings | None = None) -> BaseEmbedder:
     """Instantiate the configured embedder (deterministic offline fallback in mock mode)."""
     cfg = settings or get_settings()
+    if cfg.embedding_model.strip().lower() in ("", "local", "mock", "deterministic"):
+        return DeterministicMockEmbedder()
     provider = cfg.llm_provider
 
     if provider == "gemini" and cfg.gemini_api_key:
