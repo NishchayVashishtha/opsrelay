@@ -46,9 +46,9 @@ if [ "$i" -ge 45 ]; then
     exit 1
 fi
 
-echo "[OpsRelay] Launching Streamlit dashboard on 0.0.0.0:7860..."
+echo "[OpsRelay] Launching Streamlit dashboard on 0.0.0.0:${PORT:-7860}..."
 exec streamlit run src/opsrelay/ui/app.py \
-    --server.port=7860 \
+    --server.port="${PORT:-7860}" \
     --server.address=0.0.0.0 \
     --server.headless=true \
     --server.enableCORS=false \
