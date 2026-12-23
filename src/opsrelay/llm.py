@@ -163,7 +163,11 @@ class MockLLMClient(BaseLLMClient):
         citation_tags = re.findall(
             r"\[[a-zA-Z0-9_-]+:[a-zA-Z0-9_.-]+:[a-zA-Z0-9_-]+\]", user_prompt
         )
-        unique_tags = list(dict.fromkeys(citation_tags))
+        unique_tags = [
+            t
+            for t in dict.fromkeys(citation_tags)
+            if t != "[doc_id:section:chunk_id]"
+        ]
 
         if not unique_tags or "NO_RELEVANT_CHUNKS" in user_prompt:
             content = (
@@ -330,16 +334,27 @@ class MockLLMClient(BaseLLMClient):
             _has_word(k)
             for k in (
                 "onboard",
+                "onboarding",
                 "provision",
+                "provisions",
                 "assign",
+                "assigns",
                 "grant",
+                "grants",
                 "create",
+                "creates",
                 "approve",
+                "approves",
                 "purchase",
+                "purchases",
                 "buy",
+                "buys",
                 "reclaim",
+                "reclaims",
                 "request",
+                "requests",
                 "need",
+                "needs",
                 "setup",
             )
         ) or ("set up" in low)

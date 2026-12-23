@@ -1,0 +1,16 @@
+.venv
+venv
+.git
+.github
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.ruff_cache
+.env
+.env.local
+.local_verify
+data/*.db
+data/*.db-*
+data/chroma_db
+tests

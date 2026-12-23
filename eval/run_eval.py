@@ -16,6 +16,9 @@ from opsrelay.db.seed import seed_database
 from opsrelay.graph.workflow import OpsRelayEngine
 from opsrelay.schemas import SubmitRequestBody, UserRole
 
+EVAL_DIR = Path(__file__).resolve().parent
+REPO_ROOT = EVAL_DIR.parent
+
 
 def _percentile(sorted_vals: list[float], pct: int) -> float:
     if not sorted_vals:
@@ -30,7 +33,7 @@ def run_evaluation(mode: str = "mock") -> dict[str, Any]:
     reset_settings_cache()
 
     base_settings = Settings()
-    cases_path = Path("eval/benchmark_cases.jsonl")
+    cases_path = EVAL_DIR / "benchmark_cases.jsonl"
     cases = [
         json.loads(line)
         for line in cases_path.read_text(encoding="utf-8").splitlines()
@@ -44,6 +47,8 @@ def run_evaluation(mode: str = "mock") -> dict[str, Any]:
                 "llm_provider": "mock" if mode == "mock" else base_settings.llm_provider,
                 "db_path": tmp_dir / "eval_opsrelay.db",
                 "checkpoint_db_path": tmp_dir / "eval_checkpoints.db",
+                "chroma_dir": tmp_dir / "eval_chroma_db",
+                "policies_dir": REPO_ROOT / "data" / "seed" / "policies",
             }
         )
         seed_database(eval_settings.db_path, reset=True)
@@ -139,7 +144,7 @@ def run_evaluation(mode: str = "mock") -> dict[str, Any]:
         "results": results,
     }
 
-    Path("eval/latest_report.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (EVAL_DIR / "latest_report.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     _write_markdown_report(summary)
     return summary
 
@@ -187,7 +192,7 @@ def _write_markdown_report(summary: dict[str, Any]) -> None:
     else:
         lines.extend(["", "## Failed Cases", "", "All benchmark cases passed."])
 
-    Path("eval/latest_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (EVAL_DIR / "latest_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:

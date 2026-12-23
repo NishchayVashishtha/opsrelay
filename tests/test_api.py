@@ -90,3 +90,17 @@ def test_api_end_to_end_lifecycle(tmp_path: Path) -> None:
         metrics = client.get("/api/metrics/summary")
         assert metrics.status_code == 200
         assert metrics.json()["total_requests"] >= 1
+
+        # 9. Deciding an already-completed thread returns 409 Conflict
+        repeat = client.post(
+            f"/api/approvals/{thread_id}/decide",
+            json={"decision": "approve", "operator": "victor.chen@northbridge.example"},
+        )
+        assert repeat.status_code == 409
+
+        # 10. Unknown thread returns 404
+        missing = client.post(
+            "/api/approvals/thr-does-not-exist/decide",
+            json={"decision": "approve", "operator": "victor.chen@northbridge.example"},
+        )
+        assert missing.status_code == 404

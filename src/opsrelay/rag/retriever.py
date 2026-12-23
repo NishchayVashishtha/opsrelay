@@ -29,6 +29,10 @@ class _ChromaEmbeddingFunction(EmbeddingFunction[Documents]):
     def __init__(self, embedder: BaseEmbedder) -> None:
         self._embedder = embedder
 
+    @staticmethod
+    def name() -> str:
+        return "opsrelay_embedder"
+
     def __call__(self, input: Documents) -> Embeddings:
         return self._embedder.embed_documents(list(input))
 

@@ -15,7 +15,7 @@ from langgraph.types import Command
 
 from opsrelay.config import Settings, get_settings
 from opsrelay.db.database import OpsRelayRepository
-from opsrelay.graph.nodes import OpsRelayNodes
+from opsrelay.graph.nodes import OpsRelayNodes, resolve_target_employee_id
 from opsrelay.graph.state import OpsRelayState
 from opsrelay.guardrails.rbac import evaluate_action_risk
 from opsrelay.llm import BaseLLMClient, get_embedder, get_llm_client
@@ -35,6 +35,10 @@ from opsrelay.schemas import (
     TriageResult,
 )
 from opsrelay.services.telemetry import record_audit_log
+
+
+class ThreadNotPausedError(RuntimeError):
+    """Raised when HITL resume is attempted on a thread not awaiting approval."""
 
 
 def _route_after_guardrail(state: dict[str, Any]) -> str:
@@ -157,6 +161,12 @@ class OpsRelayEngine:
         if not req_row:
             raise ValueError(f"Request thread '{thread_id}' not found.")
         config = {"configurable": {"thread_id": thread_id}}
+        snapshot = self.graph.get_state(config)
+        if not snapshot.next:
+            raise ThreadNotPausedError(
+                f"Request thread '{thread_id}' is not awaiting HITL approval "
+                f"(current status: {req_row['status']})."
+            )
         result_state = self.graph.invoke(
             Command(resume=body.model_dump()),
             config=config,
@@ -184,7 +194,11 @@ class OpsRelayEngine:
             status = RequestStatus.PENDING_APPROVAL
             response_text = state.get("draft_response", "Awaiting human operator approval.")
             # Evaluate risk on proposed actions for display while paused
-            target_emp_id = state.get("target_employee_id") or requester_id
+            target_emp_id = resolve_target_employee_id(
+                state.get("target_employee_id"),
+                state.get("masked_request", ""),
+                requester_id,
+            )
             emp = self.repo.get_employee(target_emp_id)
             emp_type = emp["employment_type"] if emp else None
             evaluated_actions = [

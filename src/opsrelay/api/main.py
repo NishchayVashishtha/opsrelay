@@ -12,7 +12,7 @@ from opsrelay import __version__
 from opsrelay.config import Settings, get_settings
 from opsrelay.db.database import OpsRelayRepository, init_db
 from opsrelay.db.seed import seed_database
-from opsrelay.graph.workflow import OpsRelayEngine
+from opsrelay.graph.workflow import OpsRelayEngine, ThreadNotPausedError
 from opsrelay.logging_config import configure_logging
 from opsrelay.rag.verifier import verify_response
 from opsrelay.schemas import (
@@ -92,6 +92,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine: OpsRelayEngine = application.state.engine
         try:
             return engine.decide_approval(thread_id, body)
+        except ThreadNotPausedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -109,6 +111,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return rollback_action(cfg.db_path, action_id=action_id, operator=operator)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     @application.post("/api/rag/query", response_model=RAGQueryResponse)
     def rag_query(body: RAGQueryBody) -> RAGQueryResponse:

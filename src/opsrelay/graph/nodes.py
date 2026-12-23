@@ -46,6 +46,24 @@ _LICENSE_PATTERNS: list[tuple[str, str, float]] = [
 ]
 
 
+_EMP_ID_RE = re.compile(r"\b(EMP-\d{3,})\b", re.IGNORECASE)
+
+
+def resolve_target_employee_id(
+    target_employee_id: str | None,
+    text: str,
+    requester_id: str,
+) -> str:
+    """Resolve target employee ID from explicit param, prompt mention, or requester fallback."""
+    if target_employee_id and target_employee_id.strip():
+        return target_employee_id.strip().upper()
+    matches = [m.upper() for m in _EMP_ID_RE.findall(text or "")]
+    for emp_id in matches:
+        if emp_id != requester_id.upper():
+            return emp_id
+    return matches[0] if matches else requester_id
+
+
 class OpsRelayNodes:
     """Encapsulates the 7 stateful workflow nodes with injected dependencies."""
 
@@ -113,7 +131,7 @@ class OpsRelayNodes:
 
         allowed = sorted(get_allowed_tools(triage.requester_role.value, triage.domains))
         return {
-            "triage": triage.model_dump(),
+            "triage": triage.model_dump(mode="json"),
             "allowed_tools": allowed,
             "input_tokens": state.get("input_tokens", 0) + llm_resp.input_tokens,
             "output_tokens": state.get("output_tokens", 0) + llm_resp.output_tokens,
@@ -128,8 +146,17 @@ class OpsRelayNodes:
         masked = state.get("masked_request", "")
         triage = TriageResult.model_validate(state.get("triage", {}))
         requester_id = state.get("requester_id", "EMP-002")
-        target_emp_id = state.get("target_employee_id") or requester_id
-        feedback = state.get("verification_feedback") or state.get("human_feedback") or ""
+        target_emp_id = resolve_target_employee_id(
+            state.get("target_employee_id"),
+            masked,
+            requester_id,
+        )
+        feedback_parts = [
+            p.strip()
+            for p in (state.get("human_feedback"), state.get("verification_feedback"))
+            if p and p.strip()
+        ]
+        feedback = " | ".join(feedback_parts)
 
         domains = list(dict.fromkeys(triage.domains))
         with ThreadPoolExecutor(max_workers=max(1, min(4, len(domains)))) as pool:
@@ -157,7 +184,7 @@ class OpsRelayNodes:
         draft_sections: list[str] = []
 
         for spec_out, chunks, tok_in, tok_out, c_usd in results:
-            specialist_outputs.append(spec_out.model_dump())
+            specialist_outputs.append(spec_out.model_dump(mode="json"))
             draft_sections.append(f"**{spec_out.specialist}:** {spec_out.summary}")
             for ch in chunks:
                 all_chunks[ch.citation_tag] = ch
@@ -175,7 +202,7 @@ class OpsRelayNodes:
             "specialist_outputs": specialist_outputs,
             "retrieved_chunks": [c.model_dump() for c in all_chunks.values()],
             "draft_response": draft_response,
-            "proposed_actions": [a.model_dump() for a in all_actions.values()],
+            "proposed_actions": [a.model_dump(mode="json") for a in all_actions.values()],
             "tool_calls": all_tool_calls,
             "input_tokens": in_tok,
             "output_tokens": out_tok,
@@ -535,7 +562,11 @@ class OpsRelayNodes:
     def risk_and_hitl_gate(self, state: dict[str, Any]) -> dict[str, Any]:
         triage = TriageResult.model_validate(state.get("triage", {}))
         role = triage.requester_role.value
-        target_emp_id = state.get("target_employee_id") or state.get("requester_id", "EMP-002")
+        target_emp_id = resolve_target_employee_id(
+            state.get("target_employee_id"),
+            state.get("masked_request", ""),
+            state.get("requester_id", "EMP-002"),
+        )
         emp = self.repo.get_employee(target_emp_id)
         emp_type = emp["employment_type"] if emp else None
 
@@ -552,7 +583,7 @@ class OpsRelayNodes:
         needs_hitl = any(a.requires_approval for a in evaluated)
         if not needs_hitl:
             return {
-                "proposed_actions": [a.model_dump() for a in evaluated],
+                "proposed_actions": [a.model_dump(mode="json") for a in evaluated],
                 "requires_hitl": False,
                 "nodes_visited": ["risk_and_hitl_gate"],
             }
@@ -561,7 +592,7 @@ class OpsRelayNodes:
         payload = {
             "thread_id": state.get("thread_id"),
             "masked_request": state.get("masked_request"),
-            "proposed_actions": [a.model_dump() for a in evaluated],
+            "proposed_actions": [a.model_dump(mode="json") for a in evaluated],
             "draft_response": state.get("draft_response"),
             "verification": state.get("verification"),
         }
@@ -572,7 +603,7 @@ class OpsRelayNodes:
         note = str(decision_data.get("note", ""))
 
         updates: dict[str, Any] = {
-            "proposed_actions": [a.model_dump() for a in evaluated],
+            "proposed_actions": [a.model_dump(mode="json") for a in evaluated],
             "requires_hitl": True,
             "hitl_decision": decision,
             "hitl_operator": operator,

@@ -139,3 +139,35 @@ def test_graph_hitl_reject_does_not_execute(tmp_path: Path) -> None:
         assert len(rejected.executed_actions) == 0
     finally:
         engine.close()
+
+
+def test_placeholder_tag_ignored_and_emp_id_auto_resolved(tmp_path: Path) -> None:
+    engine = _make_engine(tmp_path)
+    try:
+        hipaa = engine.submit_request(
+            SubmitRequestBody(
+                prompt="Explain HIPAA data privacy rules. Contact 212-555-0144 or jane.smith@example.org.",
+                requester_role=UserRole.EMPLOYEE,
+            )
+        )
+        assert hipaa.status == RequestStatus.COMPLETED
+        assert hipaa.telemetry.citations_verified > 0
+        assert "[REDACTED_EMAIL]" in hipaa.redacted_preview
+
+        # Without explicit target_employee_id, EMP-023 (contractor) should still be resolved
+        contractor_req = engine.submit_request(
+            SubmitRequestBody(
+                prompt="Provision M365 E5 license ($57/mo) for contractor Devon Brooks (EMP-023).",
+                requester_id="EMP-002",
+                requester_role=UserRole.EMPLOYEE,
+                target_employee_id=None,
+            )
+        )
+        assert contractor_req.status == RequestStatus.PENDING_APPROVAL
+        assert any(
+            "ineligible" in reason.lower()
+            for act in contractor_req.proposed_actions
+            for reason in act.policy_reasons
+        )
+    finally:
+        engine.close()
